@@ -2,13 +2,10 @@
 
 Một đường thẳng, bốn bước, cùng một bộ dữ liệu MNIST (chữ số viết tay 28×28):
 
-```
-Bước 1  mạng thô        tensor + nhân ma trận + SGD tự viết
-Bước 2  CNN             tự viết conv2d, ráp CNN, rồi KIỂM TRA nó (xáo pixel, dịch chữ số)
-Bước 3  cải tiến        đổi MỘT thứ mỗi lần: núm của CNN, hoặc kiến trúc khác (RNN, LSTM, attention, Mamba)
-                        đo, chọn bằng val, 3 seed cho cấu hình chọn
-Bước 4  (tùy chọn)      diffusion: dùng mạng để sinh chữ số
-```
+![Bốn bước của lab: mạng thô, CNN, kiểm tra, cải tiến, diffusion tùy chọn](docs/img/path.png)
+
+Mỗi bước bạn viết một đoạn code nhỏ, chạy một lệnh train, và có thêm một dòng số đo trong `results.csv`.
+Bạn chọn model bằng tập **val**, chạy **3 seed** cho kết luận cuối, và viết một trang báo cáo có số.
 
 Mọi thứ chạy trên CPU laptop: mạng thô train trong 1 giây, CNN khoảng 10 giây.
 Hướng dẫn tương tác (mở bằng trình duyệt, chạy offline): [`guide/index.html`](guide/index.html).
@@ -44,6 +41,8 @@ bốn dòng đó là toàn bộ việc "học".
 
 ## Bước 2 · CNN và kiểm tra nó (30 phút)
 
+![conv = unfold + nhân ma trận: một ô 3×3 thành một cột, cùng một kernel nhân với mọi cột](docs/img/conv_unfold.png)
+
 File `tinyarch/conv.py`. TODO-2 `conv2d`: dùng `F.unfold` cắt ảnh thành các ô 3×3, rồi nhân **cùng một**
 kernel với mọi ô (đó là weight sharing). Cẩn thận: bias có shape (C_out,), phải thành (C_out, 1) để cộng vào
 (B, C_out, L). Class `CNN` đã ráp sẵn từ conv của bạn:
@@ -61,6 +60,8 @@ python summary.py                          # bảng tóm tắt
 Mỗi lần chạy ghi một dòng vào `results.csv`: `val_acc`, `val_shift4` (val khi chữ số dịch phải 4 pixel), `test_acc`,
 `shift2_acc` / `shift4_acc` (như trên nhưng trên tập test, chỉ để báo cáo), `p50_ms` / `p95_ms` (latency batch 1 trên CPU), `params`, `train_s`.
 
+![Cùng một chữ số: ảnh gốc, dịch phải 4 pixel, và xáo pixel theo một hoán vị cố định](docs/img/tests.png)
+
 Kiểm tra CNN bằng ba câu hỏi:
 1. **Ít tham số hơn, có tốt hơn không?** So `raw_mlp` với `cnn` ở `val_acc` và `params`.
 2. **Xáo pixel** (`--permute`: mọi ảnh xáo theo cùng một hoán vị cố định). Model nào mất nhiều hơn? Vì sao?
@@ -75,6 +76,8 @@ Mục tiêu: robot đọc chữ số trên biển báo, và chữ số không ph
 Trước hết viết TODO-3 `random_shift` trong `tinyarch/data.py` (augmentation: dịch mỗi ảnh train một khoảng
 ngẫu nhiên). Sau đó thử, **mỗi lần đổi một thứ**, theo một trong hai hướng.
 
+![random_shift: mỗi ảnh train dịch một khoảng ngẫu nhiên, phần lộ ra tô màu nền](docs/img/augment.png)
+
 **Hướng A · giữ CNN, đổi một núm** (so với cấu hình gốc `w8-flatten`):
 
 | Núm | Lệnh | Ý tưởng |
@@ -87,6 +90,9 @@ ngẫu nhiên). Sau đó thử, **mỗi lần đổi một thứ**, theo một t
 | dropout | `--dropout 0.2` | tắt ngẫu nhiên một phần đặc trưng lúc train |
 
 **Hướng B · đổi kiến trúc** (các họ của bài giảng, cùng cỡ 13k–25k tham số):
+
+![Cùng một ảnh, bốn cách đọc: MLP duỗi thành hàng, CNN trượt ô 3×3, RNN/LSTM/Mamba đọc từng hàng, ViT chia patch 4×4](docs/img/how_models_read.png)
+
 
 | Model | Đọc ảnh thế nào | Cần viết | Phần bài giảng |
 |---|---|---|---|
@@ -118,7 +124,10 @@ Cùng U-Net tí hon học **sinh** chữ số thay vì đọc chúng. Viết TOD
 python diffuse.py --epochs 3      # GPU laptop ~2 phút; CPU ~9 phút (hoặc --n-train 20000) → samples_200/20/5.png, diffusion.csv
 ```
 
-So ảnh và thời gian ở 200 / 20 / 5 lần gọi mạng: thời gian sinh ảnh tỉ lệ với số lần gọi.
+![Ảnh sinh bởi U-Net tí hon ở 200, 20 và 5 lần gọi mạng](docs/img/diffusion.png)
+
+So ảnh và thời gian ở 200 / 20 / 5 lần gọi mạng: thời gian sinh ảnh tỉ lệ với số lần gọi. Ảnh trên là một lần chạy mẫu;
+ảnh của bạn sẽ khác.
 
 ## Nộp
 
